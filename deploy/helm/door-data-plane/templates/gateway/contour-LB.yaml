@@ -551,7 +551,14 @@ metadata:
     {{ $key  }}: {{ $value | quote }}
   {{- end }}  
 spec:
-  # externalTrafficPolicy: Local
+  # "Cluster" (Kubernetes default): the node that receives the traffic may hand it
+  # to an Envoy pod on another node and replaces the client address with its own.
+  # IP filtering and access logs then see one internal address for every visitor.
+  # "Local": only nodes that run an Envoy pod receive traffic, and Envoy sees the
+  # real client address.
+  {{- with .Values.doorApiGateway.external.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ . }}
+  {{- end }}
   ports:
   - port: 80
     name: http

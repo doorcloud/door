@@ -607,6 +607,18 @@
                 "string"
               ]
             },
+            "externalTrafficPolicy": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "",
+                "Local",
+                "Cluster",
+                null
+              ]
+            },
             "annotations": {
               "type": [
                 "object",
