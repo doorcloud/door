@@ -13,7 +13,10 @@
 #   3. doorCD.env is accepted but not rendered (internal domain stays door.local);
 #   4. the old keys (image.repository/tag, onboarding, apim) are refused by the schema;
 #   5. an unknown key is refused (--set doorAgent.image.tag=x);
-#   6. control-plane values and the door-ui install command render.
+#   6. control-plane values and the door-ui install command render;
+#   7. the Envoy LoadBalancer Service keeps the Kubernetes default traffic policy
+#      unless doorApiGateway.external.externalTrafficPolicy is set, and the
+#      schema refuses a value that is not Local or Cluster.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -97,6 +100,20 @@ ok "control-plane values render"
 render --set doorAgent.metricServer=true --set global.doorAPI.externalUrl=https://api.example.com \
   --set doorAgent.kafka.brokers=kafka.example.com:9094 > "$tmp/out"
 ok "door-ui install command renders"
+
+# 7. externalTrafficPolicy of the Envoy LoadBalancer Service
+# Prints the externalTrafficPolicy lines of the Service door-apigateway/envoy.
+envoy_lb_policy() {
+  awk 'BEGIN { RS = "\n---" } /kind: Service\n/ && /\n  name: envoy\n/ && /type: LoadBalancer/' "$tmp/out" \
+    | grep -E '^  externalTrafficPolicy:' || true
+}
+render > "$tmp/out"
+if [ -z "$(envoy_lb_policy)" ]; then ok "defaults: envoy Service keeps the default traffic policy"
+else ko "defaults: envoy Service sets $(envoy_lb_policy)"; fi
+render --set doorApiGateway.external.externalTrafficPolicy=Local > "$tmp/out"
+if [ "$(envoy_lb_policy)" = "  externalTrafficPolicy: Local" ]; then ok "externalTrafficPolicy=Local reaches the envoy Service"
+else ko "externalTrafficPolicy=Local not rendered: '$(envoy_lb_policy)'"; fi
+expect_refused "externalTrafficPolicy=Anything" --set doorApiGateway.external.externalTrafficPolicy=Anything
 
 if [ "$fail" -ne 0 ]; then echo "door-agent chart tests: FAILED"; exit 1; fi
 echo "door-agent chart tests: passed"

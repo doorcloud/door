@@ -213,6 +213,14 @@ doorApiGateway:
     unsecureHostPort: 8080
     secureHostPort: 8443
     replicas: 2
+    # externalTrafficPolicy of the Envoy LoadBalancer Service: "Local" or "Cluster".
+    # Empty keeps the Kubernetes default ("Cluster"): Envoy then sees a node address
+    # instead of the client address, and IP filtering cannot tell visitors apart.
+    # Set "Local" at install time to keep the client address.
+    # Do not flip a live gateway without a maintenance window: with kube-vip
+    # (v1.0.4, svc_election) the VIP is not announced again until the Envoy
+    # endpoints change (restart the Envoy Deployment right after the change).
+    externalTrafficPolicy: ""
 
     # annotations:
     #   service.beta.kubernetes.io/load-balancer-type: "Internal"
