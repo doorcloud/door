@@ -27,7 +27,7 @@ chart="${1:-$root/deploy/helm/door-data-plane}"
 want_agent="docker.io/beopenit/door-agent:${WANT_AGENT_VERSION:-v3.0.23}"
 want_defaults=(
   "$want_agent"
-  "docker.io/beopenit/door-cd-operator:v3.0.8"
+  "docker.io/beopenit/door-cd-operator:v3.0.9"
   "docker.io/doorcloud/apim-operator:v3.0.11"
   "docker.io/beopenit/door-helm:v3.0.9"
   "docker.io/beopenit/onboarding-operator-kubernetes:v3.0.2"
