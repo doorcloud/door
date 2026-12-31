@@ -16,7 +16,10 @@
 #   6. control-plane values and the door-ui install command render;
 #   7. the Envoy LoadBalancer Service keeps the Kubernetes default traffic policy
 #      unless doorApiGateway.external.externalTrafficPolicy is set, and the
-#      schema refuses a value that is not Local or Cluster.
+#      schema refuses a value that is not Local or Cluster;
+#   8. the Endpoint and AuthServer CRDs are the ones of the apim-operator version
+#      the chart installs (apim-crd.pin). A schema that lags behind makes
+#      Kubernetes drop fields without an error, like status.programmed.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -29,7 +32,7 @@ want_defaults=(
   "$want_agent"
   "docker.io/beopenit/door-cd-operator:v3.0.8"
   "docker.io/doorcloud/apim-operator:v3.0.11"
-  "docker.io/beopenit/door-helm:v3.0.9"
+  "docker.io/beopenit/door-helm:v3.0.10"
   "docker.io/beopenit/onboarding-operator-kubernetes:v3.0.2"
 )
 
@@ -114,6 +117,32 @@ render --set doorApiGateway.external.externalTrafficPolicy=Local > "$tmp/out"
 if [ "$(envoy_lb_policy)" = "  externalTrafficPolicy: Local" ]; then ok "externalTrafficPolicy=Local reaches the envoy Service"
 else ko "externalTrafficPolicy=Local not rendered: '$(envoy_lb_policy)'"; fi
 expect_refused "externalTrafficPolicy=Anything" --set doorApiGateway.external.externalTrafficPolicy=Anything
+
+# 8. CRDs of the apim-operator
+# Rebuilds each file of the operator from the render: Helm drops the leading
+# "---" of a document and adds its own, plus a "# Source" line.
+pin="$here/apim-crd.pin"
+crd_blob() {
+  awk -v want="  name: $1" '
+    function flush() { if (found) printf "%s", doc; doc = "---\n"; found = 0 }
+    BEGIN { doc = "---\n" }
+    /^---$/ { flush(); next }
+    /^# Source: / { next }
+    { doc = doc $0 "\n"; if ($0 == want) found = 1 }
+    END { flush() }' "$tmp/crds" | git hash-object --stdin
+}
+render --show-only templates/apim/crd.yaml > "$tmp/crds"
+render > "$tmp/out"
+pin_version="$(awk '$1 == "version" { print $2 }' "$pin")"
+if grep -qF "docker.io/doorcloud/apim-operator:$pin_version" "$tmp/out"; then
+  ok "CRD reference is pinned at the default apim-operator image, $pin_version"
+else ko "CRD reference is pinned at $pin_version, not at the default apim-operator image: check the CRDs, see $pin"; fi
+for kind in endpoints authservers; do
+  want="$(awk -v f="apim.cloudoor.com_$kind.yaml" '$1 == "blob" && $2 == f { print $3 }' "$pin")"
+  got="$(crd_blob "$kind.apim.cloudoor.com")"
+  if [ -n "$want" ] && [ "$got" = "$want" ]; then ok "CRD $kind is the one of apim-operator $pin_version"
+  else ko "CRD $kind differs from apim-operator $pin_version: blob $got, want $want, see $pin"; fi
+done
 
 if [ "$fail" -ne 0 ]; then echo "door-agent chart tests: FAILED"; exit 1; fi
 echo "door-agent chart tests: passed"

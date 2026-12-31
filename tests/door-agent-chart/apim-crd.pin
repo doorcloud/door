@@ -1,0 +1,12 @@
+# Pinned reference of the CRDs in templates/apim/crd.yaml (read by test.sh).
+#
+# The chart carries an exact copy of the CRDs of doorcloud/apim-operator, at the
+# version of its default apim-operator image. A blob is the git id of a file:
+#   git -C <apim-operator> ls-tree <version> config/crd/bases/
+#
+# When doorAPIM.image.version changes: copy the CRD files again if they changed
+# (cat endpoints then authservers), then update the version, commit and blobs.
+version v3.0.11
+commit 07c9b027746821af48a105d3899240e3fd70be07
+blob apim.cloudoor.com_endpoints.yaml aecf687f58ccc659f8f5344b2e20598f823dc440
+blob apim.cloudoor.com_authservers.yaml 9d313a640aed1f6262a542f09ebe3ebec7fc80c9
