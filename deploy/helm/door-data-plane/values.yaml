@@ -90,7 +90,7 @@ doorHelm:
   # maxStagingReplicas: -22
   image:
     name: docker.io/beopenit/door-helm
-    version: v3.0.9
+    version: v3.0.10
   resources:
     requests:
       cpu: 100m

@@ -246,6 +246,71 @@ spec:
                         type: string
                     type: object
                 type: object
+              loadBalancerPolicy:
+                description: LoadBalancerPolicy defines the load balancing policy.
+                properties:
+                  requestHashPolicies:
+                    description: RequestHashPolicies contains a list of hash policies
+                      to apply when the `RequestHash` load balancing strategy is chosen.
+                      If an element of the supplied list of hash policies is invalid,
+                      it will be ignored. If the list of hash policies is empty after
+                      validation, the load balancing strategy will fall back to the
+                      default `RoundRobin`.
+                    items:
+                      description: RequestHashPolicy contains configuration for an
+                        individual hash policy on a request attribute.
+                      properties:
+                        hashSourceIP:
+                          description: HashSourceIP should be set to true when request
+                            source IP hash based load balancing is desired. It must
+                            be the only hash option field set, otherwise this request
+                            hash policy object will be ignored.
+                          type: boolean
+                        headerHashOptions:
+                          description: HeaderHashOptions should be set when request
+                            header hash based load balancing is desired. It must be
+                            the only hash option field set, otherwise this request
+                            hash policy object will be ignored.
+                          properties:
+                            headerName:
+                              description: HeaderName is the name of the HTTP request
+                                header that will be used to calculate the hash key.
+                                If the header specified is not present on a request,
+                                no hash will be produced.
+                              minLength: 1
+                              type: string
+                          type: object
+                        queryParameterHashOptions:
+                          description: QueryParameterHashOptions should be set when
+                            request query parameter hash based load balancing is desired.
+                            It must be the only hash option field set, otherwise this
+                            request hash policy object will be ignored.
+                          properties:
+                            parameterName:
+                              description: ParameterName is the name of the HTTP request
+                                query parameter that will be used to calculate the
+                                hash key. If the query parameter specified is not
+                                present on a request, no hash will be produced.
+                              minLength: 1
+                              type: string
+                          type: object
+                        terminal:
+                          description: Terminal is a flag that allows for short-circuiting
+                            computing of a hash for a given request. If set to true,
+                            and the request attribute specified in the attribute hash
+                            options is present, no further hash policies will be used
+                            to calculate a hash for the request.
+                          type: boolean
+                      type: object
+                    type: array
+                  strategy:
+                    description: Strategy specifies the policy used to balance requests
+                      across the pool of backend pods. Valid policy names are `Random`,
+                      `RoundRobin`, `WeightedLeastRequest`, `Cookie`, and `RequestHash`.
+                      If an unknown strategy name is specified or no policy is supplied,
+                      the default `RoundRobin` policy is used.
+                    type: string
+                type: object
               path:
                 type: string
               pathFilterPolicy:
@@ -275,6 +340,11 @@ spec:
                       type: string
                     type: array
                 type: object
+              pathRewritePolicy:
+                description: Contour PathRewritePolicy copied from the Ingress
+                  door.cloudoor.com/replace-path annotation.
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
               port:
                 type: string
               protocol:
@@ -291,6 +361,74 @@ spec:
                   - unit
                   type: object
                 type: array
+              requestHeadersPolicy:
+                description: HeadersPolicy defines how headers are managed during
+                  forwarding. The `Host` header is treated specially and if set in
+                  a HTTP request will be used as the SNI server name when forwarding
+                  over TLS. It is an error to attempt to set the `Host` header in
+                  a HTTP response.
+                properties:
+                  remove:
+                    description: Remove specifies a list of HTTP header names to remove.
+                    items:
+                      type: string
+                    type: array
+                  set:
+                    description: Set specifies a list of HTTP header values that will
+                      be set in the HTTP header. If the header does not exist it will
+                      be added, otherwise it will be overwritten with the new value.
+                    items:
+                      description: HeaderValue represents a header name/value pair
+                      properties:
+                        name:
+                          description: Name represents a key of a header
+                          minLength: 1
+                          type: string
+                        value:
+                          description: Value represents the value of a header specified
+                            by a key
+                          minLength: 1
+                          type: string
+                      required:
+                      - name
+                      - value
+                      type: object
+                    type: array
+                type: object
+              responseHeadersPolicy:
+                description: HeadersPolicy defines how headers are managed during
+                  forwarding. The `Host` header is treated specially and if set in
+                  a HTTP request will be used as the SNI server name when forwarding
+                  over TLS. It is an error to attempt to set the `Host` header in
+                  a HTTP response.
+                properties:
+                  remove:
+                    description: Remove specifies a list of HTTP header names to remove.
+                    items:
+                      type: string
+                    type: array
+                  set:
+                    description: Set specifies a list of HTTP header values that will
+                      be set in the HTTP header. If the header does not exist it will
+                      be added, otherwise it will be overwritten with the new value.
+                    items:
+                      description: HeaderValue represents a header name/value pair
+                      properties:
+                        name:
+                          description: Name represents a key of a header
+                          minLength: 1
+                          type: string
+                        value:
+                          description: Value represents the value of a header specified
+                            by a key
+                          minLength: 1
+                          type: string
+                      required:
+                      - name
+                      - value
+                      type: object
+                    type: array
+                type: object
               responseTimeout:
                 type: string
               retryPolicy:
@@ -340,7 +478,35 @@ spec:
             - strategy
             type: object
           status:
-            description: EndpointStatus defines the observed state of Endpoint
+            description: EndpointStatus is the observed routing state of Endpoint.
+            properties:
+              backends:
+                description: Backends lists each backend serviceName, port, and ready
+                  flag.
+                items:
+                  description: EndpointBackendStatus is one backend listed on Endpoint.status.
+                  properties:
+                    port:
+                      format: int32
+                      type: integer
+                    ready:
+                      type: boolean
+                    serviceName:
+                      type: string
+                  required:
+                  - port
+                  - ready
+                  - serviceName
+                  type: object
+                type: array
+              programmed:
+                description: Programmed is true only when parent and child routes
+                  are valid and each required backend exists.
+                type: boolean
+              reason:
+                description: Reason is a closed code (route_programmed, certificate_unusable,
+                  backend_unreachable, address_in_use, route_invalid).
+                type: string
             type: object
         type: object
     served: true

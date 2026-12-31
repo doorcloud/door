@@ -43,6 +43,19 @@ doorApiGateway:
 Provide licence material and Kafka brokers via values (do not commit real
 secrets). See [`values.yaml`](./values.yaml) and [`../../README.md`](../../README.md).
 
+## Changes after v3.0.23 (not released yet)
+
+- **CRDs of the apim-operator**: `templates/apim/crd.yaml` is now an exact copy
+  of the operator's files. The older Endpoint schema had no field under
+  `status` and lacked four `spec` fields (`loadBalancerPolicy`,
+  `pathRewritePolicy`, `requestHeadersPolicy`, `responseHeadersPolicy`), so
+  Kubernetes dropped them. The test compares it with
+  `tests/door-agent-chart/apim-crd.pin`.
+- **door-helm `v3.0.10`**: an image changed with Upgrade Version is no longer
+  put back.
+- These CRDs are in `templates/`, so `helm upgrade` updates them. The ones in
+  `crds/` (Contour, Gateway API) are only installed the first time.
+
 ## Changes in v3.0.23
 
 One chart line again. `doorcloud/door` is the source; `beopencloud/cno`
